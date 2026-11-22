@@ -2,44 +2,6 @@
 #include "tree.h"
 #include "reader.h"
 
-int main() {
-    tree tree = {};
-
-    potential_error init_tree_status = initialize_tree(&tree);
-    if (init_tree_status != OK) { return init_tree_status; }
-
-    
-    tree_node* node_1 = create_node(&tree, "Cory Chase");
-    tree_node* node_2 = create_node(&tree, "Lexi Luna");
-    tree_node* node_3 = create_node(&tree, "Mary Jane");
-
-    potential_error connect_node_1_status = connect_node(tree.root, node_1, LEFT);
-    potential_error connect_node_2_status = connect_node(tree.root, node_2, RIGHT);
-    potential_error connect_node_3_status = connect_node(node_1,    node_3, LEFT);
-
-    char svg_name[MAX_SVG_NAMESIZE] = {};
-
-    potential_error dump_tree_status = dump_tree(&tree, DOT_FILENAME);
-    printf("dump tree status: %d\n", dump_tree_status);
-
-    int  build_svg_status = build_svg(DOT_FILENAME, svg_name);
-    printf("svg build status: %d\n", build_svg_status);
-
-    potential_error make_html_status = make_html(HTML_FILENAME, LOG_DIRNAME, svg_name);
-    printf("make html status: %d\n", make_html_status);
-
-    size_t tree_size = tree.size;
-    size_t preorder_string_size = 6 * tree_size + 4;
-    char*  preorder_string = (char *)calloc(preorder_string_size, sizeof(char));
-    preorder_string[preorder_string_size - 1] = '\0';
-
-    write_preorder(tree.root, preorder_string, preorder_string_size);
-    potential_error preorder_txt_status = preorder_into_txt(preorder_string, preorder_string_size, PREORDER_FILENAME);
-    printf("preorder into txt status: %d\n", preorder_txt_status);
-
-    return 0;
-}
-
 potential_error initialize_tree(tree* ptr_on_tree) {
     assert(ptr_on_tree != NULL && ptr_on_tree != POISON_TREE);
 
@@ -53,7 +15,8 @@ potential_error initialize_tree(tree* ptr_on_tree) {
     (ptr_on_root_safety)->parent = THE_OLDEST;
     (ptr_on_root_safety)->left   = NULL;
     (ptr_on_root_safety)->right  = NULL;    
-    (ptr_on_root_safety)->data   = VALUE_INITIAL;
+    
+    snprintf(ptr_on_root_safety->data, MAX_CARD_LENGTH, "%s", VALUE_INITIAL);
 
     return OK;
 }
@@ -61,7 +24,7 @@ potential_error initialize_tree(tree* ptr_on_tree) {
 potential_error destroy_tree(tree** ptr_on_tree) {
     assert(ptr_on_tree != NULL && (*ptr_on_tree) != NULL && (*ptr_on_tree) != POISON_TREE);
 
-    // TODO - рекурсивный обход дерева и зачистка всех узлов и дат!!! рематьегокурсия
+    // STUB - рекурсивный обход дерева и зачистка всех узлов и дат!!! рематьегокурсия
 
     (*ptr_on_tree)->size = 0;
     (*ptr_on_tree)->root = THE_DESTROYED;
@@ -72,16 +35,44 @@ potential_error destroy_tree(tree** ptr_on_tree) {
     return OK;
 }
 
-tree_node* create_node(tree* ptr_on_tree, TREE_DATA_TYPE data) {
+potential_error destroy_node(tree* ptr_on_tree, tree_node** ptr_on_node) {
+    assert(ptr_on_tree  != NULL && ptr_on_tree != POISON_TREE && ptr_on_node != NULL);
+    assert(*ptr_on_node != NULL);
+    assert(*ptr_on_node != THE_DESTROYED);
+
+    if ((*ptr_on_node)->left != NULL || (*ptr_on_node)->right != NULL) { return ITS_NOT_A_LEAF; }
+
+    (*ptr_on_node)->parent = NULL;
+    snprintf((*ptr_on_node)->data, MAX_CARD_LENGTH, "%s", VALUE_DESTROYED);
+    (*ptr_on_node)->flag = DESTR_FLAG;
+
+    free(*ptr_on_node);
+    *ptr_on_node = THE_DESTROYED;
+
+    ptr_on_tree->size -= 1;
+
+    FILE* file_pointer = fopen(PREORDER_FILENAME, "w");
+    write_preorder(ptr_on_tree->root, file_pointer);
+    fclose(file_pointer);
+
+    return OK;
+    //STUB - подумать ещё надо ли оно
+}
+
+
+tree_node* create_node(tree* ptr_on_tree, TREE_DATA_TYPE data[]) {
     assert(ptr_on_tree != NULL && ptr_on_tree != POISON_TREE);
 
     tree_node* ptr_on_new_node = (tree_node *)calloc(1, sizeof(tree_node));
     if (ptr_on_new_node == NULL) { printf("Calloc failed.\n Unlucky brotha\n"); return NULL; }
 
-    ptr_on_new_node->data   = data;
+    snprintf(ptr_on_new_node->data, MAX_CARD_LENGTH, "%s", data);
+
     ptr_on_new_node->parent = NULL;
     ptr_on_new_node->left   = NULL;
     ptr_on_new_node->right  = NULL; // ласт три строчки выполняет каллок, но чтоб наверняка
+
+    ptr_on_new_node->flag   = DEFAULT; // по умолчанию юзер не находится на этом вопросе
 
     ptr_on_tree->size += 1; // увеличили размер нашего дерева
 
@@ -136,12 +127,12 @@ potential_error check_parent(tree_node* ptr_on_parrent, side side) {
 potential_error check_tobelinked_node(tree_node* node_to_connect) {
     assert(node_to_connect != NULL && node_to_connect != THE_DESTROYED);
 
-    if (node_to_connect->parent  == THE_OLDEST)                            { return ITS_A_ROOT; } // это корень
+    if (node_to_connect->parent  == THE_OLDEST) { return ITS_A_ROOT; } // это корень
 
-    if (node_to_connect->parent  != NULL)                                  { return ALREADY_HAS_PARENT; } // уже есть родитель
+    if (node_to_connect->parent  != NULL)       { return ALREADY_HAS_PARENT; } // уже есть родитель
 
     if (node_to_connect->left    != NULL 
-     || node_to_connect->right   != NULL)                                  { return CONNECT_FIRST_THEN_ADD; } // сначала подключи узел, потом уже добавляй детей
+     || node_to_connect->right   != NULL)       { return CONNECT_FIRST_THEN_ADD; } // сначала подключи узел, потом уже добавляй детей
 
 
     // короче говоря - узел должен быть абсолютно нулёвым
@@ -149,39 +140,8 @@ potential_error check_tobelinked_node(tree_node* node_to_connect) {
     return OK;
 }
 
-potential_error destroy_node(tree_node* node_to_destroy) {
-    assert(node_to_destroy != NULL && node_to_destroy != THE_DESTROYED);
-
-    if (node_to_destroy->left != NULL 
-     || node_to_destroy->right != NULL) { return ITS_NOT_A_LEAF; } // удалять можно только листья
-
-    tree_node* node_parent = node_to_destroy->parent;
-
-    if (node_parent->left == node_to_destroy) {
-        node_parent->left = NULL;
-    }
-    
-    else if (node_parent->right == node_to_destroy) {
-        node_parent->right = NULL;
-    }
-
-    else {
-        printf("необработанный случай. такого я вообще никак не предполагал, сиди разбирайся\n");
-
-        return NERAZBERIHA;
-    }
-
-    node_to_destroy->parent = THE_DESTROYED;
-    node_to_destroy->left   = THE_DESTROYED;
-    node_to_destroy->right  = THE_DESTROYED; // это несёт исключительно дамповский смысл. пометить узел полностью как задестроенный
-    node_to_destroy->data   = VALUE_DESTROYED;
-
-    return OK;
-}
-
 potential_error dump_node(tree_node* ptr_on_node, FILE* file_pointer) {
     assert(ptr_on_node != NULL && ptr_on_node && THE_DESTROYED && file_pointer != NULL);
-
 
     if (ptr_on_node->parent == THE_OLDEST) {
         fprintf(file_pointer, "\tnode_%p [label=\"{ <parent> parent = %p | <self_ptr> self_ptr = %p | <data> data = %s | { <left> left_child = %p | <right> right_child = %p } }\", color = \"#a37140\", fillcolor = \"#cc8e50\"];\n",
@@ -193,18 +153,23 @@ potential_error dump_node(tree_node* ptr_on_node, FILE* file_pointer) {
                 ptr_on_node, ptr_on_node->parent, ptr_on_node, ptr_on_node->data, ptr_on_node->left, ptr_on_node->right);
     }
 
+    if (ptr_on_node->flag == USER_ON_IT) {
+        fprintf(file_pointer, "\tnode_%p [label=\"{ <parent> parent = %p | <self_ptr> self_ptr = %p | <data> data = %s | { <left> left_child = %p | <right> right_child = %p } }\", color = \"#143eaa\", fillcolor = \"#1e5cb9\"];\n",
+                ptr_on_node, ptr_on_node->parent, ptr_on_node, ptr_on_node->data, ptr_on_node->left, ptr_on_node->right);
+    }
+
     else {
         fprintf(file_pointer, "\tnode_%p [label=\"{ <parent> parent = %p | <self_ptr> self_ptr = %p | <data> data = %s | { <left> left_child = %p | <right> right_child = %p } }\"];\n",
                 ptr_on_node, ptr_on_node->parent, ptr_on_node, ptr_on_node->data, ptr_on_node->left, ptr_on_node->right);
     }
 
     if (ptr_on_node->left != NULL) {
-        fprintf(file_pointer, "\tnode_%p:left -> node_%p:parent [color = \"#620b0b\"];\n", ptr_on_node, ptr_on_node->left);
+        fprintf(file_pointer, "\tnode_%p:left -> node_%p:n [color = \"#085338\"];\n", ptr_on_node, ptr_on_node->left);
         dump_node(ptr_on_node->left, file_pointer);
     }
 
     if (ptr_on_node->right != NULL) {
-        fprintf(file_pointer, "\tnode_%p:right -> node_%p:parent [color = \"#085338\"];\n", ptr_on_node, ptr_on_node->right);
+        fprintf(file_pointer, "\tnode_%p:right -> node_%p:n [color = \"#620b0b\"];\n", ptr_on_node, ptr_on_node->right);
         dump_node(ptr_on_node->right, file_pointer);
     }
 
@@ -218,7 +183,7 @@ potential_error dump_tree(tree* ptr_on_tree, const char* filename) {
     FILE* file_pointer = fopen(filename, "w");
 
     if (file_pointer != NULL) {
-        fprintf(file_pointer, "digraph binary_tree { rankdir=TB; splines=polyline; bgcolor=\"#D3D3D3\"\n\tnode [shape=record, style=\"rounded, filled\",\n\tfillcolor=\"#497f4c\",\n\tcolor=\"#355E3B\",\n\tfontcolor=\"#D3D3D3\"];\n");
+        fprintf(file_pointer, "digraph binary_tree { rankdir=TB; nodesep=2; splines=line; bgcolor=\"#D3D3D3\"\n\tnode [shape=record, style=\"rounded, filled\",\n\tfillcolor=\"#497f4c\",\n\tcolor=\"#355E3B\",\n\tfontcolor=\"#D3D3D3\"];\n");
 
         tree_node* ptr_on_root = ptr_on_tree->root;
         potential_error dump_node_status = dump_node(ptr_on_root, file_pointer);
@@ -247,7 +212,7 @@ int build_svg(const char* dot_file, char* svg_name) {
 
     snprintf(svg_name, MAX_SVG_NAMESIZE, "tree_dump_%s_%d.svg", time_buffer, counter++);
 
-    char terminal_line[512];
+    char terminal_line[TERMINAL_MAX_LINE];
     snprintf(terminal_line, sizeof(terminal_line), "dot -Tsvg \"%s\" -o \"%s/%s\"", 
              dot_file, LOG_DIRNAME, svg_name);
 
@@ -286,7 +251,7 @@ potential_error find_mutual_path(tree_node* first_node, tree_node* second_node, 
 
     size_t first_depth = find_node_depth(first_node, tree_size);
 
-    printf("Дошли до корня дерева\n");
+    printf("\nДошли до корня дерева\n");
     printf("Первая глубина: <%zu>\n", first_depth);
     printf("===========================================\n");
 
@@ -310,7 +275,10 @@ potential_error find_mutual_path(tree_node* first_node, tree_node* second_node, 
         second_node = second_node->parent;
     }
 
+    printf(PURPLE "\n\nANSWER IS: ->>>\n" RESET);
     console_node_dump(first_node->parent);
+
+    return OK;
 }
 
 size_t find_node_depth(tree_node* node, size_t tree_size) {
@@ -330,39 +298,37 @@ size_t find_node_depth(tree_node* node, size_t tree_size) {
     return first_depth;
 }
 
-void align_nodes(tree_node** first_node,    tree_node** second_node, 
-                 size_t*      first_depth,  size_t*     second_depth) {
+void align_nodes(tree_node**  first_node,    tree_node** second_node, 
+                 size_t*      first_depth,   size_t*     second_depth) {
     assert(first_node  != NULL && second_node  != NULL);
     assert(*first_node != NULL && *second_node != NULL);
 
-    if (first_depth > second_depth) {
-        while (first_depth > second_depth) {
-            *first_node = (*first_node)->parent;
-            *first_depth -= 1;
-        }
+    while (*first_depth > *second_depth) {
+        *first_node = (*first_node)->parent;
+        *first_depth -= 1;
     }
     
-    else if (first_depth == second_depth) { return; }
-
-    else {
-        while (second_depth > first_depth) {
-            *second_node = (*second_node)->parent;
-            *second_depth -= 1;
-        }
+    while (*second_depth > *first_depth) {
+        *second_node = (*second_node)->parent;
+        *second_depth -= 1;
     }
 }
 
 void console_node_dump(tree_node* node) {
-    assert(node != NULL);
-    printf("==============================================================\n");
-    printf("==============================================================\n");
-    printf("Адрес узла: <%p>",           node);
-    printf("Родитель узла: <%p>",        node->parent);
-    printf("Дата, лежащая в узле: <%s>", node->data);
-    printf("Левый ребенок узла: <%p>",   node->left);
-    printf("Правый ребенок узла: <%p>",  node->right);
-    printf("==============================================================\n");
-    printf("==============================================================\n");
+    assert(node != NULL );
+
+    // STUB - сделать обработку destroyed узлов
+
+    printf(RED"==============================================================\n" RESET);
+    if (node->parent == THE_OLDEST) { printf(BLUE "\tРодитель узла: <THE OLDEST>\n" RESET); }
+    else                            { printf(DARK_PURPLE "\tРодитель узла: <%p>\n" RESET, node->parent); }
+
+    printf(PURPLE "\tАдрес узла: <%p>\n" RESET, node);
+
+    printf(GREEN "\tДата, лежащая в узле: <%s>\n" RESET,   node->data);
+    printf(ORANGE "\tЛевый ребенок узла: <%p>\n"  RESET,   node->left);
+    printf(ORANGE "\tПравый ребенок узла: <%p>\n" RESET,   node->right);
+    printf(RED "==============================================================\n\n\n" RESET);
 } 
 
 size_t min(size_t value_1, size_t value_2) {
@@ -371,3 +337,8 @@ size_t min(size_t value_1, size_t value_2) {
     return value_2;
 }
 
+size_t max(size_t value_1, size_t value_2) {
+    if (value_1 > value_2) { return value_1; }
+
+    return value_2;
+}

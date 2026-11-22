@@ -1,4 +1,5 @@
 // REVIEW - естественно начинаем именно с дерева.
+
 #include <stdio.h>
 #include <assert.h>
 #include <ctype.h>
@@ -9,8 +10,14 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <time.h>
+#include <string.h>
 
 #define MAX_SVG_NAMESIZE            128
+#define TERMINAL_MAX_LINE           512
+
+#ifndef MAX_CARD_LEN
+    #define MAX_CARD_LENGTH 64
+#endif
 
 #define THE_OLDEST (tree_node *)    0x91D01BAEB
 #define THE_DESTROYED (tree_node *) 0xDEDDEDAEBA1
@@ -50,6 +57,11 @@ enum potential_error  {
     NERAZBERIHA            = 13,
     ITS_NOT_A_LEAF         = 14,
     FILE_NOT_OPENNED       = 15,
+    STAT_ERR               = 16,
+    CREATE_NODE_ERR        = 17,
+    SCANF_ERR              = 18,
+    INCORR_INPUT           = 19,
+    BUILD_SVG_ERR          = 20,
 }; 
 
 enum side {
@@ -57,35 +69,22 @@ enum side {
     RIGHT =  1,
 };
 
-/* 
-    какие функции должны быть у дерева
-    1) создание дерева
-    2) дестрой дерева
-    3) добавление нового узла дерева (ни в коем случае не привязываем)
-    4) подвязка новоиспечённого к уже существующему узлу 
-    // ANCHOR - тут сразу ремарка. к кому мы можем добавлять? только если у желаемого родителя 1 или 2 ребёнка NULL, в противном случае добавлять мы не имеем права.
-    5) удаление уже существующего узла с перераспределением указателей
-    6) верификатор всего происходящего с деревом
-    7) распечатка значения конкретного узла дерева
-    8) графический дамп дерева в ХТМЛ
-    9) функция найти общий путь между двумя деревьями
-    10) функция найти различный путь (в качестве аргумента резонно передавать адрес корня, с которого начались различия)
-    -------------------------------------
-    какие функции должны быть у читалки
-    1) из дерева в строковую константу
-    2) из строковой константы в дерево
-    -------------------------------------
-    акинатор точно в понедельник
-*/
+enum akinator_flag {
+    DEFAULT    = 0,
+    USER_ON_IT = 1,
+    DESTR_FLAG = -1,
+};
 
-typedef const char* TREE_DATA_TYPE;
+typedef char TREE_DATA_TYPE;
 
 struct tree_node {
     tree_node*      parent;      // THE_OLDEST у корня
     tree_node*      left;       
     tree_node*      right;
 
-    TREE_DATA_TYPE  data;
+    TREE_DATA_TYPE  data[MAX_CARD_LENGTH];
+
+    akinator_flag   flag;
 };
 
 struct tree{
@@ -97,13 +96,12 @@ struct tree{
 potential_error initialize_tree(tree* ptr_on_tree);
 potential_error destroy_tree(tree** ptr_on_tree);
 
-tree_node*      create_node(tree* ptr_on_tree, TREE_DATA_TYPE data);
+tree_node*      create_node(tree* ptr_on_tree, TREE_DATA_TYPE data[]);
 potential_error connect_node(tree_node* ptr_on_parent, tree_node* node_to_connect, side side);
 
 potential_error check_parent(tree_node* ptr_on_parrent, side side);
 potential_error check_tobelinked_node(tree_node* node_to_connect);
 
-potential_error destroy_node(tree_node* node_to_destroy);
 potential_error dump_node(tree_node* ptr_on_node, FILE* file_pointer);
 potential_error dump_tree(tree* ptr_on_tree, const char* filename);
 
@@ -121,3 +119,4 @@ void            align_nodes(tree_node** first_node,   tree_node** second_node,
 
 size_t          find_node_depth(tree_node* node, size_t tree_size);
 size_t          min(size_t value_1, size_t value_2);
+size_t          max(size_t value_1, size_t value_2);

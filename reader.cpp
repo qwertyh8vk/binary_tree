@@ -1,49 +1,25 @@
 #include "tree.h"
 #include "reader.h"
 
-void write_preorder(tree_node* pointer_on_root, char* preorder_string, size_t preorder_string_size) {
+void write_preorder(tree_node* pointer_on_root, FILE* file_pointer) {
     assert(pointer_on_root != THE_DESTROYED); 
-    assert(preorder_string != NULL);
+    assert(file_pointer != NULL);
 
-    static size_t i = 0;
-
-    write_char('(', preorder_string, &i, preorder_string_size);
+    fputc('(', file_pointer);
 
     if (pointer_on_root == NULL) {
-        write_char('#', preorder_string, &i, preorder_string_size);
-        write_char(')', preorder_string, &i, preorder_string_size);
+        fputc('#', file_pointer);
+        fputc(')', file_pointer);
 
         return;
     }   
 
-    else { write_char((pointer_on_root->data)[0], preorder_string, &i, preorder_string_size); }
+    else { fprintf(file_pointer, "%s", pointer_on_root->data); }
 
-    write_preorder(pointer_on_root->left, preorder_string, preorder_string_size);
-    write_preorder(pointer_on_root->right, preorder_string, preorder_string_size);
+    write_preorder(pointer_on_root->left, file_pointer);
+    write_preorder(pointer_on_root->right, file_pointer);
 
-    write_char(')', preorder_string, &i, preorder_string_size);
-}
-
-void write_char(char ch, char* preorder_string, size_t* index, size_t preorder_string_size) {
-    assert(preorder_string != NULL && index != NULL);
-    assert(*index < preorder_string_size);
-
-    preorder_string[*index] = ch;
-    *index += 1;
-}
-
-potential_error preorder_into_txt(char* preorder_string, size_t preorder_string_size, const char* filename) {
-    assert(preorder_string != NULL);
-    assert(filename != NULL);
-
-    FILE* file_pointer = fopen(filename, "w");
-
-    if (file_pointer == NULL) { return FILE_NOT_OPENNED; }
-    
-    fwrite(preorder_string, sizeof(char), preorder_string_size, file_pointer);
-    fclose(file_pointer);
-
-    return OK;
+    fputc(')', file_pointer);
 }
 
 tree* restore_tree_by_preorder(const char* preorder_string, size_t preorder_string_size) {
@@ -52,45 +28,101 @@ tree* restore_tree_by_preorder(const char* preorder_string, size_t preorder_stri
     if (restored_tree == NULL)                { return NULL; }
     if (initialize_tree(restored_tree) != OK) { return NULL; }
 
-    size_t position = 0;
-    restored_tree->root = restore_node(restored_tree, preorder_string, preorder_string_size, &position);
+    restore_node(restored_tree, preorder_string, preorder_string_size, THE_OLDEST, LEFT);
     return restored_tree;
 }
 
-tree_node* restore_node(tree* restored_tree, const char* preorder_string, size_t preorder_string_size, size_t* position) {
-    assert(restored_tree   != NULL && restored_tree != POISON_TREE);
-    assert(preorder_string != NULL && position      != NULL);
+potential_error restore_node(tree*  restored_tree, const char* preorder_string, 
+                             size_t preorder_string_size, tree_node* parent, side side) {
+    static size_t position  = 0;
+    static int    iteracion = 0;
 
-    assert(*position < (preorder_string_size - 1));
+    printf(PURPLE "\nIteracion numero: <%d>\n" RESET, iteracion);
+    iteracion++;
+    printf(BLUE "pos: <%zu>, symbol: <%c>, rest: <%s>\n" RESET, position, preorder_string[position], preorder_string + position);
 
-    if (preorder_string[*position] == '#') { // пустое поддерево
-        (*position)++;
-        return NULL;
+    assert(restored_tree != NULL && restored_tree != POISON_TREE && preorder_string != NULL);
+    assert(position < preorder_string_size);
+
+    assert(preorder_string[position] == '(');
+    position++; // съели (
+
+    if (preorder_string[position] == '#') {       // пустое поддерево (#)
+        position++;                               // съели #
+        assert(preorder_string[position] == ')');
+        position++;                               // съели )
+        
+        return OK;
     }
-    
-    assert(preorder_string[*position] == '(');
-    (*position)++; // съели '('
-
  
-    char buffer[2] = {preorder_string[*position], '\0'}; 
-    (*position)++;
-    // REVIEW -> костыль - пока что в preorder записи хранится лишь первая буква содержимого. урезанная запись)))
+    char buffer[MAX_CARD_LENGTH] = {};
+    int  symbols_read  = 0;
+    int  sscanf_status = sscanf((preorder_string + position), "%63[^()]%n", buffer, &symbols_read);
 
-    tree_node* node = create_node(restored_tree, buffer);
+    printf(ORANGE "buffer contains: <%s>\n" RESET, buffer);
 
-    tree_node* node_left  = restore_node(restored_tree, preorder_string, preorder_string_size, position);
-    tree_node* node_right = restore_node(restored_tree, preorder_string, preorder_string_size, position);
+    if (sscanf_status == 1) {
+        position += (size_t)symbols_read;
 
-    if (node_left != NULL)  { 
-        potential_error connect_node_left_st  = connect_node(node, node_left,  LEFT);
-        if (connect_node_left_st != OK) { return NULL; }  
+        tree_node* node = create_node(restored_tree, buffer);
+
+        if (node == NULL) { 
+            printf(RED "create_node отработал с ошибкой и вернул Null!\n" RESET); 
+
+            return CREATE_NODE_ERR; 
+        }
+
+        if (parent == THE_OLDEST) { 
+            printf(GREEN "попали в ветку parent == THE_OLDEST\n" RESET);
+
+            node->parent = THE_OLDEST;
+            node->flag   = USER_ON_IT;
+            restored_tree->root = node;
+        }
+
+        else if (parent != THE_OLDEST && parent != NULL) {
+            printf(DARK_PURPLE "Попали в ветку подключения узла к родителю\n" RESET);
+
+            potential_error connect_node_status = connect_node(parent, node, side); 
+            if (connect_node_status != OK) { printf("connect node status: <%d>\n", connect_node_status); return connect_node_status; }
+        }
+
+        else { printf(YELLOW "parrent = NULL!\n" RESET); }
+
+        potential_error restore_left_node = restore_node(restored_tree, preorder_string, preorder_string_size, node, LEFT);
+        if (restore_left_node != OK) { printf("restore left node status: <%d>\n", restore_left_node); return restore_left_node; }
+
+        potential_error restore_right_node = restore_node(restored_tree, preorder_string, preorder_string_size, node, RIGHT);
+        if (restore_right_node != OK) { printf("restore right node status: <%d>\n", restore_right_node); return restore_right_node; }
+        
+        assert(preorder_string[position] == ')');
+        position++; // съели ')'
+
+        return OK;
     }
-    if (node_right != NULL) { 
-        potential_error connect_node_right_st = connect_node(node, node_right, RIGHT); 
-        if (connect_node_right_st != OK) { return NULL; }
-    }
 
-    assert(preorder_string[*position] == ')');
-    (*position)++; // съели ')'
-    return node;
+    else { printf(RED "SSCANF отработал с кодом != -1, код: <%d>!\n" RESET, sscanf_status);  return SCANF_ERR; }
+}
+
+char* restore_preorder(const char* filename, size_t* preorder_string_size) {
+    struct stat file_info = {};
+    int stat_status = stat(filename, &file_info);
+    if (stat_status != 0) { return NULL; }
+
+    assert(filename != NULL);
+    int file_descr = open(filename, O_RDONLY);
+    if (file_descr < 0) { return NULL; }
+
+    *preorder_string_size = (size_t)file_info.st_size;
+    char* preorder_string = (char *)calloc(*preorder_string_size + 1, sizeof(char));
+    printf(GREEN "st_size что вернул? = <%zu>\n" RESET, *preorder_string_size);
+
+    ssize_t read_bytes = read(file_descr, preorder_string, *preorder_string_size);
+
+    preorder_string[*preorder_string_size] = '\0';
+    
+    if (read_bytes == -1) { perror("read"); }
+    printf(BLUE "read_bytes = <%zd>\n" RESET, read_bytes);
+
+    return preorder_string;
 }
