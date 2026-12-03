@@ -3,41 +3,6 @@
 #include "reader.h"
 #include "akinator.h"
 
-int main() {
-    size_t preorder_string_size = 0;
-
-    const char* preorder_string = restore_preorder(PREORDER_FILENAME, &preorder_string_size);
-    if (preorder_string == NULL) { return -1; }
-
-    printf(RED "preorder_string: <%s>\n" RESET, preorder_string);
-
-    tree* restored_fifa_tree = restore_tree_by_preorder(preorder_string, preorder_string_size);
-    printf(GREEN "restored_tree: <%p>\n\n" RESET, restored_fifa_tree);
-
-    potential_error dump_tree_status = dump_tree(restored_fifa_tree, DOT_FILENAME);
-    printf(YELLOW "dump tree status: <%d>\n" RESET, dump_tree_status);
-
-    char svg_name[MAX_SVG_NAMESIZE] = {};
-    int build_svg_status = build_svg(DOT_FILENAME, svg_name);
-    if (build_svg_status != 0) { return build_svg_status; }
-
-    potential_error make_html_status = make_html(HTML_FILENAME, LOG_DIRNAME, svg_name);
-    printf(YELLOW "dump html status: <%d>\n" RESET, make_html_status);
-
-    akinator_work_cycle(restored_fifa_tree);
-
-    tree_node* find_kane = find_node("Harry Kane", restored_fifa_tree->size, restored_fifa_tree->root);
-    console_node_dump(find_kane);
-
-    potential_error gd_status = get_description(restored_fifa_tree, "Harry Kane");
-    printf(YELLOW "get_description status: <%d>\n" RESET, gd_status);
-
-    potential_error cmp_status = compare(restored_fifa_tree, "Harry Kane", "Paolo Maldini");
-    printf(YELLOW "cmp status: <%d>\n" RESET, cmp_status);
-
-    return 0;
-}
-
 potential_error akinator_work_cycle(tree* akinator_tree) {
     assert(akinator_tree != NULL && akinator_tree != POISON_TREE);
 
@@ -58,6 +23,11 @@ potential_error akinator_work_cycle(tree* akinator_tree) {
 
         else if (strnregcmp(user_answer, "no", MAX_INPUT) == 0) {
             curr_user_node = curr_user_node->right;
+        }
+
+        else if (strnregcmp(user_answer, "back", MAX_INPUT) == 0) {
+            if (curr_user_node->parent == THE_OLDEST)   { ; }
+            else { curr_user_node = curr_user_node->parent; }
         }
 
         else {
@@ -124,9 +94,10 @@ potential_error add_new_char(tree* akinator_tree, tree_node* node) {
     char new_char[MAX_CARD_LENGTH] = {}; 
     printf(BLUE "\n===============================================\n" RESET);
     printf("So, WHO is your character? ");
-    
+; 
     fgets(new_char, MAX_CARD_LENGTH, stdin);
     new_char[strcspn(new_char, "\n")] = '\0'; 
+    if (strnregcmp(new_char, "back", MAX_INPUT) == 0) { return OK; }
 
     printf("I recognized your character as: <%s>\n", new_char);
     sleep(2);
@@ -178,7 +149,7 @@ potential_error add_new_char(tree* akinator_tree, tree_node* node) {
 }
 
 side detect_side(tree_node* node) {
-    assert(node != NULL && node != THE_DESTROYED);
+    assert(node != NULL && node != POISON_NODE);
 
     if ((node->parent)->left ==  node)      { return LEFT; } 
     else if ((node->parent)->right == node) { return RIGHT; }
@@ -188,7 +159,7 @@ side detect_side(tree_node* node) {
 }
 
 tree_node* find_node(const char* data, size_t tree_size, tree_node* node) {
-    assert(data != NULL && node != THE_DESTROYED);
+    assert(data != NULL && node != POISON_NODE);
  
     if ((node->left == NULL && node->right == NULL) || strnregcmp(node->data, data, MAX_CARD_LENGTH) == 0) {
         return node;
@@ -224,8 +195,8 @@ equality strnregcmp(const char* string_1, const char* string_2, size_t num) {
     return INEQUAL;
 }
 
-potential_error get_description(tree* ptr_on_tree, const char* data) {
-    //ANCHOR - Пока что кроме как пройтись два раза решения не придумал
+potential_error get_description(tree* ptr_on_tree, const char* data, for_comparison_struct** description) {
+    // ANCHOR - Пока что кроме как пройтись два раза решения не придумал
 
     assert(ptr_on_tree != NULL && ptr_on_tree != POISON_TREE);
     assert(data != NULL);
@@ -237,6 +208,8 @@ potential_error get_description(tree* ptr_on_tree, const char* data) {
     for_comparison_struct* description_array = NULL;
     potential_error description_array_status = build_description_array(requested_node, &depth, &description_array);
     if (description_array_status != OK) { return description_array_status; }
+
+    *description  = description_array;
 
     if (depth > 1) { print_description_array(description_array, depth, data); }
 

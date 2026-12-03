@@ -2,7 +2,7 @@
 #include "reader.h"
 
 void write_preorder(tree_node* pointer_on_root, FILE* file_pointer) {
-    assert(pointer_on_root != THE_DESTROYED); 
+    // assert(pointer_on_root != THE_DESTROYED); 
     assert(file_pointer != NULL);
 
     fputc('(', file_pointer);

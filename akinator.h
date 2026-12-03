@@ -1,4 +1,4 @@
-#define MAX_INPUT 5
+#define MAX_INPUT 6
 
 enum equality {
     EQUAL     = 0,
@@ -15,10 +15,9 @@ potential_error akinator_work_cycle(tree* akinator_tree);
 potential_error add_new_char(tree* akinator_tree, tree_node* node);
 
 tree_node*      find_node(const char* data, size_t tree_size, tree_node* node);
+tree_node*      bypasss_tree(tree_node* ptr_on_root);
 
-// ANCHOR - первая функция даёт полное описание персонажа, вторая функция показыает 1 - общий путь, 2 - различный путь.
-
-potential_error get_description(tree* ptr_on_tree, const char* data);
+potential_error get_description(tree* ptr_on_tree, const char* data, for_comparison_struct** description);
 potential_error build_description_array(tree_node* requested_node, size_t* depth, for_comparison_struct** description_struct);
 
 void            print_description_array(for_comparison_struct* description_array, size_t depth, const char* data);

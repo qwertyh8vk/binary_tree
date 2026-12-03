@@ -27,7 +27,7 @@ potential_error destroy_tree(tree** ptr_on_tree) {
     // STUB - рекурсивный обход дерева и зачистка всех узлов и дат!!! рематьегокурсия
 
     (*ptr_on_tree)->size = 0;
-    (*ptr_on_tree)->root = THE_DESTROYED;
+    (*ptr_on_tree)->root = NULL;
     free(*ptr_on_tree);
 
     *ptr_on_tree = POISON_TREE;
@@ -38,16 +38,21 @@ potential_error destroy_tree(tree** ptr_on_tree) {
 potential_error destroy_node(tree* ptr_on_tree, tree_node** ptr_on_node) {
     assert(ptr_on_tree  != NULL && ptr_on_tree != POISON_TREE && ptr_on_node != NULL);
     assert(*ptr_on_node != NULL);
-    assert(*ptr_on_node != THE_DESTROYED);
+    assert(*ptr_on_node != POISON_NODE);
 
     if ((*ptr_on_node)->left != NULL || (*ptr_on_node)->right != NULL) { return ITS_NOT_A_LEAF; }
+
+    tree_node* ptr_on_parent = (*ptr_on_node)->parent;
+
+    if (ptr_on_parent->left == *ptr_on_node)       { ptr_on_parent->left  = NULL; }
+    else if (ptr_on_parent->right == *ptr_on_node) { ptr_on_parent->right = NULL; }
 
     (*ptr_on_node)->parent = NULL;
     snprintf((*ptr_on_node)->data, MAX_CARD_LENGTH, "%s", VALUE_DESTROYED);
     (*ptr_on_node)->flag = DESTR_FLAG;
 
     free(*ptr_on_node);
-    *ptr_on_node = THE_DESTROYED;
+    *ptr_on_node = POISON_NODE;
 
     ptr_on_tree->size -= 1;
 
@@ -83,7 +88,7 @@ tree_node* create_node(tree* ptr_on_tree, TREE_DATA_TYPE data[]) {
 
 potential_error connect_node(tree_node* ptr_on_parent, tree_node* node_to_connect, side side) {
     assert(ptr_on_parent != NULL          && node_to_connect != NULL &&
-           ptr_on_parent != THE_DESTROYED && node_to_connect != THE_DESTROYED);
+           ptr_on_parent != POISON_NODE   && node_to_connect != POISON_NODE);
 
     potential_error check_parent_status = check_parent(ptr_on_parent, side);
     if (check_parent_status != OK ) { return check_parent_status; }
@@ -102,7 +107,7 @@ potential_error connect_node(tree_node* ptr_on_parent, tree_node* node_to_connec
 }
 
 potential_error check_parent(tree_node* ptr_on_parrent, side side) {
-    assert(ptr_on_parrent != NULL && ptr_on_parrent != THE_DESTROYED);                  // сам указатель не нуль и не разрушен
+    assert(ptr_on_parrent != NULL && ptr_on_parrent != POISON_NODE);                    // сам указатель не нуль и не разрушен
 
     if (side != LEFT && side != RIGHT)                     { return WHAT_THE_SIDE; }    // неизвестная сторона
 
@@ -125,7 +130,7 @@ potential_error check_parent(tree_node* ptr_on_parrent, side side) {
 }
 
 potential_error check_tobelinked_node(tree_node* node_to_connect) {
-    assert(node_to_connect != NULL && node_to_connect != THE_DESTROYED);
+    assert(node_to_connect != NULL && node_to_connect != POISON_NODE);
 
     if (node_to_connect->parent  == THE_OLDEST) { return ITS_A_ROOT; } // это корень
 
@@ -141,7 +146,7 @@ potential_error check_tobelinked_node(tree_node* node_to_connect) {
 }
 
 potential_error dump_node(tree_node* ptr_on_node, FILE* file_pointer) {
-    assert(ptr_on_node != NULL && ptr_on_node && THE_DESTROYED && file_pointer != NULL);
+    assert(ptr_on_node != NULL && ptr_on_node && POISON_NODE && file_pointer != NULL);
 
     if (ptr_on_node->parent == THE_OLDEST) {
         fprintf(file_pointer, "\tnode_%p [label=\"{ <parent> parent = %p | <self_ptr> self_ptr = %p | <data> data = %s | { <left> left_child = %p | <right> right_child = %p } }\", color = \"#a37140\", fillcolor = \"#cc8e50\"];\n",

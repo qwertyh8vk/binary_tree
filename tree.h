@@ -20,10 +20,11 @@
 #endif
 
 #define THE_OLDEST (tree_node *)    0x91D01BAEB
-#define THE_DESTROYED (tree_node *) 0xDEDDEDAEBA1
 #define POISON_TREE (tree *)        0x04E101337
 #define VALUE_INITIAL               "INITALIZED"
 #define VALUE_DESTROYED             "DESTROYED"
+
+#define POISON_NODE  (tree_node *)  0xBADBEEF
 
 #define PREORDER_FILENAME "preorder.txt"
 #define HTML_FILENAME     "tree_dump.html"
@@ -95,6 +96,7 @@ struct tree{
 
 potential_error initialize_tree(tree* ptr_on_tree);
 potential_error destroy_tree(tree** ptr_on_tree);
+potential_error destroy_node(tree* ptr_on_tree, tree_node** ptr_on_node);
 
 tree_node*      create_node(tree* ptr_on_tree, TREE_DATA_TYPE data[]);
 potential_error connect_node(tree_node* ptr_on_parent, tree_node* node_to_connect, side side);
@@ -107,8 +109,6 @@ potential_error dump_tree(tree* ptr_on_tree, const char* filename);
 
 int             build_svg(const char* dot_file, char* svg_name);
 potential_error make_html(const char* filename, const char* svg_path, const char* svg_name);
-
-// REVIEW зелёным - листья, розовым - корень, каррент узел - фиолетовым (акинатор)
 
 potential_error find_mutual_path(tree_node* first_node, tree_node* second_node, size_t tree_size);
 potential_error find_diff_path();
